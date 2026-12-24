@@ -27,15 +27,15 @@
      [x, width, gap, beside, drop]. */
   const OPEN = {
     j1: { view: [-1010, -290, 2020, 1000], wide: { t: [-310, 110, 620], a: [-820, -270, 340], b: [-930, 390, 390], c: [-1200, -90, 240], d: [-1270, 440, 250], e: [450, -290, 270], f: [880, -200, 270], g: [510, 200, 330], h2: [960, 330, 350] },
-      narrow: { t: [0, 640, 60], a: [50, 550, 80], c: [0, 330, 70], d: [390, 250, 0, 'c', 130], b: [70, 560, 70], e: [0, 280, 70], f: [340, 300, 0, 'e', 90], g: [40, 470, 70], h2: [210, 430, 60] } },
+      narrow: { t: [0, 640, 110], a: [50, 550, 140], c: [0, 320, 130], d: [400, 240, 0, 'c', 170], b: [80, 560, 130], e: [0, 270, 130], f: [350, 290, 0, 'e', 130], g: [30, 460, 130], h2: [220, 420, 120] } },
     j2: { view: [-1010, -310, 2020, 1000], wide: { t: [-300, 215, 600], a: [-1030, -280, 580], b: [-920, 260, 470], c: [450, 260, 560], d: [640, -300, 170] },
-      narrow: { t: [0, 640, 60], a: [0, 620, 80], c: [60, 580, 70], b: [0, 560, 70], d: [200, 240, 80] } },
+      narrow: { t: [0, 640, 100], a: [0, 600, 140], c: [80, 560, 130], b: [0, 540, 130], d: [220, 220, 130] } },
     j3: { view: [-990, -270, 1980, 980], wide: { t: [-300, 295, 600], a: [-940, -170, 500], b: [430, -230, 440], c: [600, 230, 310] },
-      narrow: { t: [0, 640, 60], a: [20, 600, 80], b: [0, 380, 70], c: [410, 230, 0, 'b', 120] } }
+      narrow: { t: [0, 640, 100], a: [20, 590, 140], b: [0, 370, 130], c: [420, 220, 0, 'b', 170] } }
   };
   /* How wide each logo is, and how much of that is left once its details are out. */
   const LOGO = { wide: { 'j1-h': 760, 'j2-h': 560, 'j3-h': 290 }, narrow: { 'j1-h': 640, 'j2-h': 480, 'j3-h': 260 } };
-  const SHRINK = { wide: { j1: .7, j2: .86, j3: 1.05 }, narrow: { j1: 1, j2: 1, j3: 1 } };
+  const SHRINK = { wide: { j1: .7, j2: .86, j3: 1.05 }, narrow: { j1: .84, j2: .8, j3: .9 } };
 
   /* one sheet per section */
   const sheets = {};
@@ -114,23 +114,52 @@
   const homeZ = () => narrow ? Math.min(W / S.w, PLAN[S.id].mid ? (H - TOP - BOT - 36) / S.rects[0].h : H < W ? .6 : 9) : Math.min(W / S.w, (H - 46) / S.h);
   const MOST = 2.2;
   const lowZ = () => homeZ() * (narrow ? .6 : .85);
-  function limit(c = cam, b = S.open || S.b) {
+  /* how far the view can go each way: [least x, most x, least y, most y] */
+  function edges(z = cam.z, b = S.open || S.b) {
+    const x = b.r - b.l - W / z, y = b.b - b.t - H / z;
+    return [...(x < 0 ? [b.l + x / 2, b.l + x / 2] : [b.l, b.l + x]), ...(y < 0 ? [b.t + y / 2, b.t + y / 2] : [b.t, b.t + y])];
+  }
+  function limit(c = cam) {
     c.z = clamp(c.z, lowZ(), MOST);
-    const w = W / c.z, h = H / c.z, bw = b.r - b.l, bh = b.b - b.t, px = c.z * dpr;
-    c.x = w > bw ? b.l - (w - bw) / 2 : clamp(c.x, b.l, b.r - w);
-    c.y = h > bh ? b.t - (h - bh) / 2 : clamp(c.y, b.t, b.b - h);
+    const [l, r, t, b] = edges(c.z), px = c.z * dpr;
+    c.x = clamp(c.x, l, r); c.y = clamp(c.y, t, b);
     c.x = Math.round(c.x * px) / px; c.y = Math.round(c.y * px) / px; /* rest on whole pixels, so nothing shifts when the canvas is redrawn sharp */
   }
+  /* Past an edge the view stretches less and less under the hand, and springs back when let go. `raw` is where the hand has pulled to. */
+  const raw = { x: 0, y: 0 }, GIVE = .5;
+  const stretch = (v, lo, hi, room) => { const o = v < lo ? v - lo : v > hi ? v - hi : 0; return o ? clamp(v, lo, hi) + Math.sign(o) * room * (1 - 1 / (Math.abs(o) * GIVE / room + 1)) : v; };
+  const unstretch = (v, lo, hi, room) => { const o = v < lo ? v - lo : v > hi ? v - hi : 0, a = Math.min(Math.abs(o), room * .9); return o ? clamp(v, lo, hi) + Math.sign(o) * a * room / (room - a) / GIVE : v; };
+  function grip() { const [l, r, t, b] = edges(); raw.x = unstretch(cam.x, l, r, W / cam.z); raw.y = unstretch(cam.y, t, b, H / cam.z); }
+  function pull() {
+    const [l, r, t, b] = edges();
+    if (calm.matches) { cam.x = raw.x = clamp(raw.x, l, r); cam.y = raw.y = clamp(raw.y, t, b); }
+    else { cam.x = stretch(raw.x, l, r, W / cam.z); cam.y = stretch(raw.y, t, b, H / cam.z); }
+    paint(true);
+  }
+  /* one step of coasting: friction on the canvas, a soft spring beyond its edge. True while there is more to come. */
+  function coast(a, lo, hi, ms) {
+    let v = -vel[a] / 16.7 / cam.z, p = cam[a]; const edge = p < lo ? lo : p > hi ? hi : null;
+    if (edge === null) { p += v * ms; v *= .945 ** (ms / 16.7); }
+    else {
+      const k = .011, most = 2 / cam.z; v = clamp(v, -most, most);
+      const d = p - edge, c = v + k * d, e = Math.exp(-k * ms); p = edge + (d + c * ms) * e; v = (v - k * c * ms) * e;
+      if (Math.abs(p - edge) * cam.z < .2 && Math.abs(v) * cam.z < .02) { p = edge; v = 0; }
+    }
+    cam[a] = p; vel[a] = -v * 16.7 * cam.z;
+    return Math.abs(vel[a]) > .15 || p < lo || p > hi;
+  }
+  const beyond = () => { const [l, r, t, b] = edges(), e = 1 / cam.z / dpr; /* resting on a whole pixel may be a hair past the edge */ return cam.x < l - e || cam.x > r + e || cam.y < t - e || cam.y > b + e; };
   let crisp;
-  function paint() {
-    if (!flight) limit(); /* a flight's end is worked out before it leaves, so that it never has to be corrected on arrival */
-    world.style.willChange = 'transform'; clearTimeout(crisp); crisp = setTimeout(() => world.style.willChange = '', 180); /* sharp text once still */
+  function rest() { if (pointers.size) crisp = setTimeout(rest, 180); else world.style.willChange = ''; }
+  function paint(free) {
+    if (!flight && !free) limit(); /* a flight's end is worked out before it leaves, so that it never has to be corrected on arrival */
+    world.style.willChange = 'transform'; clearTimeout(crisp); crisp = setTimeout(rest, 180); /* sharp text once still */
     world.style.transform = `translate(${-cam.x * cam.z}px,${-cam.y * cam.z}px) scale(${cam.z})`;
   }
   /* a hand on the canvas stops a flight where it is, without a jerk back to the edges */
   function halt() {
-    vel.x = vel.y = 0; if (!flight) return; flight = null; const b = S.open || S.b;
-    S.open = { l: Math.min(b.l, cam.x), t: Math.min(b.t, cam.y), r: Math.max(b.r, cam.x + W / cam.z), b: Math.max(b.b, cam.y + H / cam.z) };
+    vel.x = vel.y = 0; if (!flight) { grip(); return; } flight = null; const b = S.open || S.b;
+    S.open = { l: Math.min(b.l, cam.x), t: Math.min(b.t, cam.y), r: Math.max(b.r, cam.x + W / cam.z), b: Math.max(b.b, cam.y + H / cam.z) }; grip();
   }
   function zoomAt(z, px, py) {
     z = clamp(z, lowZ(), MOST); cam.x += px / cam.z - px / z; cam.y += py / cam.z - py / z; cam.z = z;
@@ -172,14 +201,14 @@
   }
   function zoomOut(ms) { const o = overview(); mark(null); const z = o.z; if (narrow) o.y = clamp(o.y, 0, Math.max(0, S.b.b - H / z)); fly(o, ms); }
   function zoomTo(el, ms) {
-    const q = el.view || rect(el), pic = el.matches('.pic'), air = narrow ? 30 : 70, room = H - TOP - BOT;
+    const q = el.view || rect(el), pic = el.matches('.pic'), air = narrow ? pic ? 30 : Math.min(60, W * .15) : 70, room = H - TOP - BOT;
     let z = Math.min((W - air) / q.w, (room - 16) / q.h);
-    const most = pic ? Math.max(clamp(el.firstElementChild.naturalWidth / q.w / dpr, 0, 2), cam.z * 1.08) /* only as close as the picture stays sharp */ : Math.max(narrow ? .8 : 1.05, homeZ() * 1.3);
+    const most = pic ? Math.max(clamp(el.firstElementChild.naturalWidth / q.w / dpr, 0, 2), cam.z * 1.08) /* only as close as the picture stays sharp */ : Math.max(narrow ? .72 : 1.05, homeZ() * 1.3);
     if (narrow && !pic) z = Math.max(z, Math.min((W - air) / q.w, .62)); /* long text on a phone: fill the width, then scroll */
     z = clamp(z, homeZ() * (el.matches('.spot') ? 1.12 : 1), most);
     const tall = q.h * z > room, from = near?.matches('.pic') && el.contains(near) && narrow ? rect(near) : null; /* back from a picture on a phone: stay beside it */
     mark(el);
-    fly({ z, x: q.x + q.w / 2 - W / z / 2, y: from ? from.y + from.h / 2 - H / z / 2 : tall ? q.y - (TOP + 14) / z : q.y + q.h / 2 - (TOP + room / 2) / z }, ms);
+    fly({ z, x: q.x + q.w / 2 - W / z / 2, y: from ? from.y + from.h / 2 - H / z / 2 : tall ? q.y - (TOP + (narrow && !pic ? 46 : 14)) / z : q.y + q.h / 2 - (TOP + room / 2) / z }, ms);
   }
 
   /* put one sheet on the table and clear the others away */
@@ -453,9 +482,9 @@
       cam.z = z; cam.x = f.from.x + (f.to.x - f.from.x) * k; cam.y = f.from.y + (f.to.y - f.from.y) * k;
       if (t === 1) { Object.assign(cam, f.to); flight = null; }
       paint(); if (t === 1) { clearTimeout(crisp); world.style.willChange = ''; } /* sharp the moment it arrives */ busy = true;
-    } else if (!pointers.size && Math.abs(vel.x) + Math.abs(vel.y) > .15) {
-      const k = Math.min(now - last, 40) / 16.7; cam.x -= vel.x * k / cam.z; cam.y -= vel.y * k / cam.z;
-      const f = .945 ** k; vel.x *= f; vel.y *= f; paint(); busy = true;
+    } else if (!pointers.size && (Math.abs(vel.x) + Math.abs(vel.y) > .15 || beyond())) {
+      const [l, r, t, b] = edges(), ms = clamp(now - last, 0, 40), x = coast('x', l, r, ms), y = coast('y', t, b, ms);
+      if (!x && !y) vel.x = vel.y = 0; paint(x || y); busy = true;
     }
     if (step() || held) busy = true;
     last = now;
@@ -486,7 +515,7 @@
     const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; moved += Math.abs(dx) + Math.abs(dy);
     if (pointers.size >= 2) {
       const [a, b] = [...pointers.values()], d = Math.hypot(a.x - b.x, a.y - b.y), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
-      if (pinch) { cam.x -= (mx - pinch.mx) / cam.z; cam.y -= (my - pinch.my) / cam.z; zoomAt(cam.z * d / pinch.d, mx, my); paint(); }
+      if (pinch) { const z = clamp(cam.z * d / pinch.d, lowZ(), MOST); raw.x += pinch.mx / cam.z - mx / z; raw.y += pinch.my / cam.z - my / z; cam.z = z; pull(); }
       pinch = { d, mx, my }; moved = 99; return;
     }
     if (stroke) { const c = e.getCoalescedEvents?.() || []; for (const v of c.length ? c : [e]) { const n = glass(v); rubbing ? rubAway(stroke.at(-1), n) : rubLine(stroke.at(-1), n); stroke.push(n); } return; }
@@ -495,8 +524,8 @@
     if (moved > 5 && !view.classList.contains('grab')) { view.classList.add('grab'); view.setPointerCapture(e.pointerId); }
     /* on phones a mostly vertical swipe moves straight up and down, like scrolling */
     const sway = narrow && Math.abs(dy) > Math.abs(dx) * 1.6 ? 0 : 1;
-    cam.x -= dx * sway / cam.z; cam.y -= dy / cam.z; paint();
-    trail.push({ t: e.timeStamp, dx: dx * sway, dy }); if (trail.length > 6) trail.shift();
+    const x = cam.x, y = cam.y; raw.x -= dx * sway / cam.z; raw.y -= dy / cam.z; pull();
+    trail.push({ t: e.timeStamp, dx: (x - cam.x) * cam.z, dy: (y - cam.y) * cam.z }); if (trail.length > 6) trail.shift();
   });
   function up(e) {
     if (!pointers.delete(e.pointerId)) return;
@@ -532,10 +561,18 @@
     press(e.target.closest('.spot:not(.still)'));
   }, true);
   view.addEventListener('wheel', e => {
-    e.preventDefault(); halt(); const k = e.deltaMode === 1 ? 32 : 1;
-    if (e.ctrlKey || e.metaKey) zoomAt(cam.z * Math.exp(-clamp(e.deltaY * k, -60, 60) * .01), e.clientX, e.clientY);
-    else { const s = e.shiftKey && !e.deltaX; cam.x += (s ? e.deltaY : e.deltaX) * k / cam.z; cam.y += (s ? 0 : e.deltaY) * k / cam.z; }
-    paint();
+    e.preventDefault(); const k = e.deltaMode === 1 ? 32 : 1;
+    if (e.ctrlKey || e.metaKey) { halt(); zoomAt(cam.z * Math.exp(-clamp(e.deltaY * k, -60, 60) * .01), e.clientX, e.clientY); paint(); return; }
+    if (flight || !beyond()) halt();
+    const s = e.shiftKey && !e.deltaX, [l, r, t, b] = edges();
+    /* free up to the edge; what is left over nudges the spring in `coast`, less and less the further out it is */
+    const push = (a, d, lo, hi) => {
+      const p = cam[a], to = p + d; if (calm.matches) { cam[a] = clamp(to, lo, hi); return; }
+      cam[a] = p < lo || p > hi ? p : clamp(to, lo, hi); const spare = to - cam[a], o = p < lo ? lo - p : p > hi ? p - hi : 0;
+      vel[a] = clamp(vel[a] - spare * cam.z * .17 * Math.max(0, 1 - o * cam.z / 110) ** 2, -34, 34);
+    };
+    push('x', (s ? e.deltaY : e.deltaX) * k / cam.z, l, r); push('y', (s ? 0 : e.deltaY) * k / cam.z, t, b);
+    paint(true); wake();
   }, { passive: false });
   ['gesturestart', 'gesturechange'].forEach(n => addEventListener(n, e => e.preventDefault(), { passive: false }));
 
@@ -558,9 +595,12 @@
     goTo(a.hash);
   });
   addEventListener('popstate', () => goTo(location.hash)); addEventListener('hashchange', () => goTo(location.hash));
+  /* Safari also marks focus after a tap: `tapped` keeps the pink ring, and the canvas following it, for the keyboard */
+  addEventListener('pointerdown', () => root.classList.add('tapped'), true);
+  addEventListener('keydown', e => { if (e.key === 'Tab') root.classList.remove('tapped'); }, true);
   /* keyboard focus brings the canvas along */
   world.addEventListener('focusin', e => {
-    if (!e.target.matches(':focus-visible')) return;
+    if (root.classList.contains('tapped') || !e.target.matches(':focus-visible')) return;
     const s = e.target.closest('.spot:not(.still,.name)'); if (s && near !== s && near !== s.closest('article')) zoomTo(s, 500);
   });
 
