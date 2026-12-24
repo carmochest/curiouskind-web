@@ -149,11 +149,12 @@
     return Math.abs(vel[a]) > .15 || p < lo || p > hi;
   }
   const beyond = () => { const [l, r, t, b] = edges(), e = 1 / cam.z / dpr; /* resting on a whole pixel may be a hair past the edge */ return cam.x < l - e || cam.x > r + e || cam.y < t - e || cam.y > b + e; };
-  let crisp;
-  function rest() { if (pointers.size) crisp = setTimeout(rest, 180); else world.style.willChange = ''; }
+  let crisp, flat = 0; /* `flat`: the zoom the canvas was drawn at. While it stays the same the drawing is sharp, and keeping it ready saves a hitch at the next touch */
+  function rest() { if (pointers.size) crisp = setTimeout(rest, 180); else { world.style.willChange = ''; flat = 0; } }
   function paint(free) {
     if (!flight && !free) limit(); /* a flight's end is worked out before it leaves, so that it never has to be corrected on arrival */
-    world.style.willChange = 'transform'; clearTimeout(crisp); crisp = setTimeout(rest, 180); /* sharp text once still */
+    if (!flat) { flat = cam.z; world.style.willChange = 'transform'; }
+    clearTimeout(crisp); crisp = setTimeout(rest, Math.abs(cam.z - flat) < 1e-6 ? 1500 : 180); /* sharp text once still */
     world.style.transform = `translate(${-cam.x * cam.z}px,${-cam.y * cam.z}px) scale(${cam.z})`;
   }
   /* a hand on the canvas stops a flight where it is, without a jerk back to the edges */
@@ -481,7 +482,7 @@
       const k = Math.abs(f.to.z - f.from.z) < .001 ? e : (1 / z - 1 / f.from.z) / (1 / f.to.z - 1 / f.from.z);
       cam.z = z; cam.x = f.from.x + (f.to.x - f.from.x) * k; cam.y = f.from.y + (f.to.y - f.from.y) * k;
       if (t === 1) { Object.assign(cam, f.to); flight = null; }
-      paint(); if (t === 1) { clearTimeout(crisp); world.style.willChange = ''; } /* sharp the moment it arrives */ busy = true;
+      paint(); if (t === 1) { clearTimeout(crisp); world.style.willChange = ''; flat = 0; } /* sharp the moment it arrives */ busy = true;
     } else if (!pointers.size && (Math.abs(vel.x) + Math.abs(vel.y) > .15 || beyond())) {
       const [l, r, t, b] = edges(), ms = clamp(now - last, 0, 40), x = coast('x', l, r, ms), y = coast('y', t, b, ms);
       if (!x && !y) vel.x = vel.y = 0; paint(x || y); busy = true;
@@ -497,7 +498,7 @@
   const wipe = () => { if (rubbing && stroke) liftRubber(); stroke = null; ink.setTransform(1, 0, 0, 1, 0, 0); ink.clearRect(0, 0, inkEl.width, inkEl.height); };
   view.addEventListener('pointerdown', e => {
     if (e.button) return;
-    pointers.set(e.pointerId, glass(e)); halt(); eaten = false;
+    pointers.set(e.pointerId, glass(e)); halt(); eaten = false; if (!drawing) paint(true);
     if (pointers.size === 1) {
       moved = 0; trail = [];
       if (drawing) {
