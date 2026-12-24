@@ -1,0 +1,141 @@
+/* Curious Kind. Colours are taken from the snailbird logo. */
+@font-face{font-family:"PP Mori";src:url(../assets/PPMori-Regular.woff2) format("woff2");font-weight:400;font-display:swap}
+:root{color-scheme:light;--ink:#231f20;--soft:#5f575a;--paper:#fffefb;--pink:#f172a8;
+  --head:"PP Mori","Noto Sans Thai",system-ui,sans-serif;--body:var(--head)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.5 var(--body);-webkit-text-size-adjust:100%;text-size-adjust:100%}
+h1,h2,h3{font-family:var(--head);font-weight:400;line-height:1.06;margin:0;text-wrap:balance}
+p{margin:0 0 1em;text-wrap:pretty}
+a{color:inherit;text-underline-offset:.2em;text-decoration-thickness:.08em}
+a:hover{text-decoration-color:var(--pink)}
+:focus-visible{outline:3px solid var(--pink);outline-offset:4px;border-radius:4px}
+img{display:block;max-width:100%;height:auto}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+figure{margin:0}b{font-weight:400}
+[hidden]{display:none!important}
+.pic img,.name img{width:100%}.pic img{border-radius:4px}
+.when{display:flex;align-items:center;gap:.5em;color:var(--soft)}
+.when i{width:.7em;height:.8em;border-radius:50%;background:#9fbc14;flex:none}
+.when i.off{background:none;border:.12em solid #9063aa}
+
+/* Without JavaScript the page is a plain readable document. */
+html:not(.live) .region{max-width:760px;margin:auto;padding:90px 20px 40px}
+html:not(.live) .spot{display:block;margin-block:28px}
+
+/* Floating bars */
+.bar{position:fixed;z-index:10;display:flex;align-items:center;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 16px);background:rgba(255,255,255,.86);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-radius:14px;box-shadow:0 1px 2px rgba(35,31,32,.14),0 6px 24px rgba(35,31,32,.07)}
+#nav{top:16px;padding:0 8px 0 20px}
+#nav .mark{display:flex;align-items:center;height:56px;padding-right:10px}
+#nav .mark svg{display:block;width:64px;height:40px;overflow:visible}
+#nav nav{display:flex}
+#nav nav a{padding:14px 12px;text-decoration:none;color:var(--soft);line-height:24px}
+#nav nav a:hover,#nav nav a[aria-current]{color:var(--ink)}
+#nav nav a[aria-current]{text-decoration:underline;text-decoration-color:var(--pink);text-decoration-thickness:3px;text-underline-offset:6px}
+.tools{bottom:16px;padding:4px;gap:2px}
+.tools button{min-width:44px;height:44px;border-radius:10px;display:grid;place-items:center;flex:none}
+.tools button:hover{background:rgba(35,31,32,.06)}
+.tools button[aria-pressed=true]{background:var(--ink);color:#fff}
+.tools svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#paint,#colours,.kit{display:flex;align-items:center}
+#colours button{width:34px;min-width:34px}
+#colours button::before{content:"";width:20px;height:24px;border-radius:50%;background:var(--c);transition:transform .2s}
+#colours button[aria-pressed=true]{background:none}
+#colours button[aria-pressed=true]::before{transform:scale(1.25);box-shadow:0 0 0 2px #fff,0 0 0 4px var(--ink)}
+.kit{margin-left:6px;gap:3px}#rubber{display:flex;align-items:center;gap:6px}#rubber svg{width:20px;height:20px}
+#snap{min-width:44px}.kit button{padding:0 11px;font-size:15px;white-space:nowrap}
+
+/* The canvas */
+.live,.live body{height:100%;overflow:hidden;overscroll-behavior:none}
+.live #view{position:fixed;inset:0;overflow:clip;touch-action:none;cursor:grab;background:var(--paper);transition:background-color 1s;user-select:none;-webkit-user-select:none}
+.live #view.grab{cursor:grabbing}.live #view.drawing{cursor:crosshair}
+/* the rubber is a round cursor the size of what it takes away */
+.live #view.drawing.rubbing{cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='42' height='42'%3E%3Ccircle cx='21' cy='21' r='19.500' fill='%23fff' fill-opacity='.75' stroke='%23231f20' stroke-width='1.500'/%3E%3C/svg%3E") 21 21,crosshair}
+.gone{color:transparent}.words{position:absolute;z-index:3;pointer-events:none;max-width:none}
+.live #view.drawing #world *{pointer-events:none}
+.live #world,.sheet{position:absolute;left:0;top:0;transform-origin:0 0}
+.sheet{visibility:hidden}.sheet.on{visibility:visible}
+.sheet:not(.on) *{animation:none!important}
+.live .region{position:absolute;left:0;top:0;z-index:3;font-size:28px}
+.live .spot{position:absolute;margin:0;cursor:zoom-in}
+.live .spot.near{cursor:zoom-out}
+.live .region p:last-child{margin-bottom:0}
+.live h1{font-size:186px;letter-spacing:-.035em;text-align:center}
+.live .spot.still{cursor:inherit}
+.live .title{font-size:124px;letter-spacing:-.035em}
+.live .lead{font-size:42px;line-height:1.35}
+.live .when{margin:0 0 14px}
+.live .about{font-size:32px;line-height:1.48}.live .about .lead{font-size:46px;line-height:1.3;letter-spacing:-.01em}
+/* projects: only the titles, until one is pressed */
+/* the details finish just before the canvas does, so that everything comes to rest in one movement */
+.name{transition:transform .68s cubic-bezier(.3,.8,.3,1),opacity .4s}
+/* no resizing on hover, which would soften them: the other two step back instead */
+@media(hover:hover){.live .projects:not(.one):has(.name:hover) .name:not(:hover){opacity:.3}}
+.live .one .name{opacity:0;pointer-events:none}
+.live .one .open .name{opacity:1;pointer-events:auto;cursor:zoom-out;transform:scale(var(--k))}
+.live .text{font-size:28px;cursor:default}
+.live .more{opacity:0;visibility:hidden;transform:translate(var(--fx),var(--fy)) scale(.5);transition:opacity .45s,transform .68s cubic-bezier(.25,.8,.3,1),visibility .68s}
+.live .open .more{opacity:1;visibility:inherit;transform:none}
+/* contact */
+.live .hi{text-align:center;font-size:40px;line-height:1.75}
+.live .hi p{margin:0}.live .hi .title{font-size:200px;margin-bottom:36px}
+.live .hi .mail{font:400 78px/1.15 var(--head);letter-spacing:-.02em}
+.live .hi footer{margin-top:70px;font-size:30px;color:var(--soft)}.live .hi footer p{margin:0}.hi footer :is(a,button){margin:0 .5em}
+.live .quiet{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+
+/* Pebbles and drawings */
+.pebble,.made{position:absolute;left:0;top:0;max-width:none;-webkit-user-drag:none;touch-action:none}
+.pebble{cursor:grab;z-index:2}
+.made{z-index:4;pointer-events:none}
+.made>canvas{display:block}
+#ink{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+/* on the empty first page the pen gives a small wave until it is used */
+.at-home #draw[aria-pressed=false] svg{animation:wave 5s 2s infinite}
+@keyframes wave{0%,16%,100%{transform:none}4%,12%{transform:rotate(-16deg)}8%{transform:rotate(12deg)}}
+
+/* the camera's picture drops in as a small print */
+#print{position:fixed;z-index:11;right:24px;bottom:24px;width:220px;padding:10px 10px 0;background:#fff;border-radius:4px;box-shadow:0 2px 4px rgba(35,31,32,.14),0 14px 40px rgba(35,31,32,.2);transform:rotate(3deg);animation:print .6s cubic-bezier(.2,1.4,.4,1)}
+#print img{width:100%;max-height:300px;object-fit:cover;border:1px solid rgba(35,31,32,.08)}
+#print figcaption{padding:10px 4px 12px;text-align:center;font-size:16px;line-height:1.3}
+@keyframes print{from{opacity:0;transform:translateY(80px) rotate(-10deg) scale(.6)}}
+
+/* The cookie question */
+[data-cookies]{text-decoration:underline;text-underline-offset:.2em;text-decoration-thickness:.08em}
+#consent{position:fixed;z-index:12;left:16px;bottom:16px;width:min(400px,calc(100vw - 32px));padding:20px;border-radius:14px;background:#fff;box-shadow:0 1px 2px rgba(35,31,32,.14),0 12px 40px rgba(35,31,32,.16);font-size:16px;line-height:1.45}
+#consent b{display:block;font-size:19px;margin-bottom:4px}
+#consent div{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#consent button{height:46px;border-radius:10px;background:var(--ink);color:#fff}#consent button:hover{background:#4a4345}
+
+/* Privacy and terms */
+.paper{max-width:688px;margin:auto;padding:40px 24px 96px;font-size:17px;line-height:1.65}
+.paper h1,.live #paper .paper h1{font-size:48px;line-height:1.1;letter-spacing:-.03em;margin:0 0 14px;text-align:left}
+.paper h1+p{color:var(--soft);margin-bottom:32px}
+.paper h2{font-size:26px;line-height:1.25;letter-spacing:-.015em;margin:52px 0 14px}
+.paper ul{padding-left:20px;margin:0 0 20px}.paper li{margin-bottom:14px;padding-left:4px}.paper>:last-child{margin-bottom:0}
+.paper b{color:var(--ink);background:linear-gradient(transparent 62%,#fddb0088 62%)}
+.home-link{padding-block:40px 0;margin-bottom:0}
+/* the pop-up: a bar that stays put, and only the words below it scroll */
+#paper{width:min(800px,calc(100vw - 24px));max-width:none;height:min(860px,calc(100dvh - 64px));max-height:none;padding:0;border:0;border-radius:20px;background:var(--paper);color:var(--ink);overflow:hidden}
+#paper[open]{display:flex;flex-direction:column;animation:rise .35s cubic-bezier(.2,.8,.3,1)}
+#paper::backdrop{background:rgba(35,31,32,.35)}
+#paper header{flex:none;display:flex;align-items:center;justify-content:space-between;padding:18px 18px 18px 32px;border-bottom:1px solid rgba(35,31,32,.1)}
+#paper header button{height:44px;padding:0 18px;border-radius:10px;background:var(--ink);color:#fff}#paper header button:hover{background:#4a4345}
+#paper .scroll{flex:1;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;will-change:scroll-position;outline:0}
+#paper .paper{padding:52px 56px 88px;max-width:none}
+/* hold the canvas still behind it, so that scrolling has the browser to itself */
+html:has(#paper[open]) :is(#world,#tools) *{animation-play-state:paused!important}
+@keyframes rise{from{opacity:0;transform:translateY(24px)}}
+
+/* Phones and narrow windows */
+.narrow h1{font-size:136px}.narrow .title{font-size:112px}
+.narrow .about{font-size:43px}.narrow .about .lead{font-size:53px}
+.narrow .text{font-size:29px}
+.narrow .hi{font-size:42px;line-height:1.4}.narrow .hi p{margin-bottom:26px}
+.narrow .hi .title{font-size:170px}.narrow .hi .mail{font-size:72px}.narrow .hi footer{font-size:44px;line-height:1.9}
+@media(max-width:600px){#paper{height:calc(100dvh - 32px)}#paper header{padding:12px 12px 12px 24px}#paper .paper{padding:36px 24px 72px}.paper h1,.live #paper .paper h1{font-size:40px}.paper h2{margin-top:44px}}
+@media(max-width:899px){
+  #consent{bottom:84px}#print{width:130px;right:16px;bottom:196px}
+  #paint{position:absolute;bottom:calc(100% + 8px);left:50%;transform:translateX(-50%);width:max-content;flex-direction:column;padding:4px;border-radius:14px;background:#fff;box-shadow:0 6px 24px rgba(35,31,32,.14)}
+  #colours button{width:42px;min-width:42px}.kit{margin:0}}
+@media(max-width:400px){.kit button{padding:0 7px}}
+@media(max-width:340px){.kit button{padding:0 7px;font-size:14px}#rubber{font-size:0;gap:0}.kit{gap:0}#colours button{width:38px;min-width:38px}#nav nav a{padding-inline:8px}#nav{padding-left:16px}#nav .mark svg,#nav .mark img{width:54px;height:34px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
