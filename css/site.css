@@ -143,8 +143,25 @@ html:not(.tapped) .pick input:focus-visible+span{outline:2px solid var(--ink);ou
 #register .x svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
 #register .done h2{margin:0 48px 10px 0}#register .done p{margin:0;color:var(--soft)}
 #register .done .note{font-size:14px;margin-top:12px}
-@media(max-width:600px){#ask{right:12px;height:48px;padding:0 14px;font-size:15px;gap:8px}#register{border-radius:20px}#register form,#register .done{padding:28px 20px 24px}#register h2{font-size:30px;line-height:36px}#register .lead-in{margin-bottom:22px}#register .x{right:4px;top:23px}.row{margin-bottom:16px}.row.two,.pick,.three{gap:8px}#register .row select{padding:0 30px 0 12px;background-position:right 12px center}.pick span{padding:10px 12px}#register .send{margin-top:22px}}
-@media(max-width:350px){#register .row select{padding:0 22px 0 9px;background-position:right 9px center;font-size:15px}.pick span{padding:10px;font-size:13px}}
+@media(max-width:600px){#ask{height:52px;padding:0 14px;font-size:15px;gap:8px}#register{border-radius:20px}#register form,#register .done{padding:28px 20px 24px}#register h2{font-size:30px;line-height:36px}#register .lead-in{margin-bottom:22px}#register .x{right:4px;top:23px}.row{margin-bottom:16px}.row.two,.pick,.three{gap:8px}#register .row select{padding:0 30px 0 12px;background-position:right 12px center}.pick span{padding:10px 12px}#register .send{margin-top:22px}}
+/* phones and short windows: the whole form on one screen, with the space taken evenly from everywhere */
+@media(max-width:600px),(max-height:880px){
+  #register{max-height:calc(100dvh - 16px)}
+  #register form{padding:24px 24px 20px;font-size:15px;line-height:21px}
+  #register h2{font-size:28px;line-height:32px;margin-bottom:8px}#register .lead-in{margin-bottom:18px}
+  #register .x{right:8px;top:18px}
+  .row{margin-bottom:13px}#register legend{margin-bottom:5px;line-height:21px}#register label>input:not([type=radio]){margin-top:5px!important}
+  #register .row :where(input:not([type=radio]),select){height:46px;font-size:16px}
+  .row.two,.pick,.three{gap:8px}.pick span{padding:7px 14px;font-size:13px;line-height:17px}.pick b{line-height:21px}
+  #register .send{height:48px;margin-top:18px}#register .small{font-size:13px;line-height:18px;margin-top:10px}}
+@media(max-width:600px){#register{width:calc(100vw - 16px)}#register form{padding-inline:20px}#register .x{right:4px}}
+@media(max-height:690px){
+  #register form{padding-block:18px 14px}#register .x{top:12px}#register h2{margin-bottom:6px}#register .lead-in{margin-bottom:12px;line-height:20px}
+  .row{margin-bottom:10px}#register legend{margin-bottom:3px}#register label>input:not([type=radio]){margin-top:3px!important}
+  #register .row :where(input:not([type=radio]),select){height:44px}.pick span{padding-block:5px}
+  #register .send{margin-top:14px;height:46px}#register .small{line-height:17px;margin-top:10px}}
+@media(max-height:650px){#register form{padding-block:16px 12px}#register .x{top:10px}.row{margin-bottom:8px}#register .row :where(input:not([type=radio]),select){height:42px}#register .send{height:44px;margin-top:12px}}
+@media(max-width:350px){#register .row select{padding:0 20px 0 9px;background-position:right 7px center}}
 
 /* Privacy and terms */
 .paper{max-width:688px;margin:auto;padding:40px 24px 96px;font-size:17px;line-height:1.65}
@@ -177,8 +194,12 @@ html:has(dialog[open]) :is(#world,#tools) *{animation-play-state:paused!importan
   #consent{bottom:84px}#print{width:130px;right:16px;bottom:196px}
   #paint{position:absolute;bottom:calc(100% + 8px);left:50%;transform:translateX(-50%);width:440px;flex-direction:column;align-items:stretch;gap:10px;padding:14px 10px 10px;border-radius:16px;background:#fff;box-shadow:0 6px 24px rgba(35,31,32,.14)}
   #colours,.kit{justify-content:space-between}#colours button{width:44px;min-width:0;flex:0 1 44px}#colours button::before{width:25px;height:30px}.kit{margin:0;padding:0;gap:0}.kit::before{display:none}}
-@media(max-width:380px){.kit button{padding:0 8px;font-size:14px}#rubber{gap:4px}}
+@media(max-width:430px){.kit button{padding:0 8px;font-size:14px}#rubber{gap:4px}}
 @media(max-width:340px){.kit button{padding:0 7px;font-size:14px}#rubber{font-size:0;gap:0}#nav nav a{padding-inline:8px}#nav{padding-left:16px}#nav .mark svg,#nav .mark img{width:54px;height:34px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
-/* on a phone the pen sits on the left and Register interest on the right */
-@media(max-width:600px){.tools{left:12px;transform:none}#paint{left:0;transform:none;width:calc(100vw - 24px)}#print{bottom:84px}}
+/* on a phone the pen sits on the left and Register interest on the right, and everything keeps to the edges of the menu bar */
+@media(max-width:600px){
+  :root{--side:clamp(8px,calc((100vw - 346px)/2),28px)}
+  #nav{width:calc(100vw - 2*var(--side));justify-content:space-between}
+  .tools{left:var(--side);transform:none}#paint{left:0;transform:none;width:calc(100vw - 2*var(--side))}
+  #ask{right:var(--side)}#consent{left:var(--side);width:calc(100vw - 2*var(--side))}#print{right:var(--side);bottom:84px}}
