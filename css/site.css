@@ -93,7 +93,7 @@ html:not(.live) .spot{display:block;margin-block:28px}
 @keyframes wave{0%,16%,100%{transform:none}4%,12%{transform:rotate(-16deg)}8%{transform:rotate(12deg)}}
 
 /* the camera's picture drops in as a small print */
-#print{position:fixed;z-index:11;right:24px;bottom:24px;width:220px;padding:10px 10px 0;background:#fff;border-radius:4px;box-shadow:0 2px 4px rgba(35,31,32,.14),0 14px 40px rgba(35,31,32,.2);transform:rotate(3deg);animation:print .6s cubic-bezier(.2,1.4,.4,1)}
+#print{position:fixed;z-index:11;right:24px;bottom:84px;width:220px;padding:10px 10px 0;background:#fff;border-radius:4px;box-shadow:0 2px 4px rgba(35,31,32,.14),0 14px 40px rgba(35,31,32,.2);transform:rotate(3deg);animation:print .6s cubic-bezier(.2,1.4,.4,1)}
 #print img{width:100%;max-height:300px;object-fit:cover;border:1px solid rgba(35,31,32,.08)}
 #print figcaption{padding:10px 4px 12px;text-align:center;font-size:16px;line-height:1.3}
 @keyframes print{from{opacity:0;transform:translateY(80px) rotate(-10deg) scale(.6)}}
@@ -104,6 +104,46 @@ html:not(.live) .spot{display:block;margin-block:28px}
 #consent b{display:block;font-size:19px;margin-bottom:4px}
 #consent div{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 #consent button{height:46px;border-radius:10px;background:var(--ink);color:#fff}#consent button:hover{background:#4a4345}
+
+/* Register interest */
+#ask{left:auto;right:24px;bottom:16px;transform:none;height:52px;padding:0 20px;gap:10px}
+#ask::before{content:"";width:14px;height:17px;border-radius:50%;background:var(--pink);transform:rotate(18deg)}
+#ask:hover{background:#fff}
+html:not(.live) #ask{position:static;margin:0 auto 40px}
+#register{width:min(540px,calc(100vw - 24px));max-width:none;max-height:calc(100dvh - 24px);padding:0;border:0;border-radius:24px;background:#fff;color:var(--ink);overflow-y:auto;overscroll-behavior:contain}
+#register[open]{animation:rise .35s cubic-bezier(.2,.8,.3,1)}
+#register::backdrop{background:rgba(35,31,32,.35)}
+#register form,#register .done{padding:40px 40px 32px;font-size:16px;line-height:24px}
+#register h2{font-size:36px;line-height:40px;letter-spacing:-.03em;margin:0 48px 12px 0}
+#register .lead-in{margin:0 0 28px;color:var(--soft)}
+.row{display:block;border:0;padding:0;margin:0 0 20px}
+.row label,.row.two label{display:block}
+#register legend{padding:0;margin:0 0 6px;line-height:24px}
+#register .row :where(input:not([type=radio]),select){display:block;width:100%;height:50px;margin:0;padding:0 16px;border:1px solid #c9c3c5;border-radius:12px;background:#fff;color:var(--ink);font:inherit;-webkit-appearance:none;appearance:none}
+#register label>input:not([type=radio]){margin-top:6px!important}
+#register .row select{padding-right:40px;text-overflow:ellipsis;cursor:pointer;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23231f20' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.500 1.500L6 6l4.500-4.500'/%3E%3C/svg%3E") no-repeat right 16px center}
+#register .row select:has(option[value=""]:checked){color:var(--soft)}
+#register .row :is(input,select):hover{border-color:#8d8588}
+#register .row :is(input,select):focus-visible{outline:2px solid var(--ink);outline-offset:-1px;border-color:var(--ink)}
+.row.two,.pick{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.three{display:grid;grid-template-columns:1fr 1.5fr 1.1fr;gap:12px}
+.pick label{position:relative}
+.pick input{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+.pick span{display:block;padding:11px 16px;border:1px solid #c9c3c5;border-radius:12px;font-size:14px;line-height:20px;color:var(--soft)}
+.pick b{display:block;font-size:16px;line-height:22px;color:var(--ink)}
+.pick input:hover+span{border-color:#8d8588}
+.pick input:checked+span{background:#fff3b0;border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink);color:var(--ink)}
+.pick input:focus-visible+span{outline:2px solid var(--ink);outline-offset:2px}
+#register .trap{position:absolute;left:-9999px;width:1px;height:1px}
+#register .send{display:block;width:100%;height:52px;margin-top:28px;border-radius:12px;background:var(--ink);color:#fff}#register .send:hover{background:#4a4345}#register .send:disabled{opacity:.6}
+#register .say{margin:12px 0 0}#register .say:empty{display:none}
+#register .small{font-size:14px;line-height:21px;margin:16px 0 0;color:var(--soft)}
+#register .x{position:absolute;right:28px;top:34px;width:48px;height:48px;display:grid;place-items:center;border-radius:12px}#register .x:hover{background:#f3f1f1}
+#register .x svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+#register .done h2{margin:0 48px 10px 0}#register .done p{margin:0;color:var(--soft)}
+#register .done .note{font-size:14px;margin-top:12px}
+@media(max-width:600px){#ask{right:12px;height:48px;padding:0 14px;font-size:15px;gap:8px}#register{border-radius:20px}#register form,#register .done{padding:28px 20px 24px}#register h2{font-size:30px;line-height:36px}#register .lead-in{margin-bottom:22px}#register .x{right:8px;top:21px}.row{margin-bottom:16px}.row.two,.pick,.three{gap:8px}#register .row select{padding:0 30px 0 12px;background-position:right 12px center}.pick span{padding:10px 12px}#register .send{margin-top:22px}}
+@media(max-width:350px){#register .row select{padding:0 22px 0 9px;background-position:right 9px center;font-size:15px}.pick span{padding:10px;font-size:13px}}
 
 /* Privacy and terms */
 .paper{max-width:688px;margin:auto;padding:40px 24px 96px;font-size:17px;line-height:1.65}
@@ -122,7 +162,7 @@ html:not(.live) .spot{display:block;margin-block:28px}
 #paper .scroll{flex:1;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;will-change:scroll-position;outline:0}
 #paper .paper{padding:52px 56px 88px;max-width:none}
 /* hold the canvas still behind it, so that scrolling has the browser to itself */
-html:has(#paper[open]) :is(#world,#tools) *{animation-play-state:paused!important}
+html:has(dialog[open]) :is(#world,#tools) *{animation-play-state:paused!important}
 @keyframes rise{from{opacity:0;transform:translateY(24px)}}
 
 /* Phones and narrow windows */
@@ -139,3 +179,5 @@ html:has(#paper[open]) :is(#world,#tools) *{animation-play-state:paused!importan
 @media(max-width:400px){.kit button{padding:0 7px}}
 @media(max-width:340px){.kit button{padding:0 7px;font-size:14px}#rubber{font-size:0;gap:0}.kit{gap:0}#colours button{width:38px;min-width:38px}#nav nav a{padding-inline:8px}#nav{padding-left:16px}#nav .mark svg,#nav .mark img{width:54px;height:34px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+/* on a phone the pen sits on the left and Register interest on the right */
+@media(max-width:600px){.tools{left:12px;transform:none}#paint{left:0;transform:none}#print{bottom:84px}}

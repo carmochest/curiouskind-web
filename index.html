@@ -45,7 +45,7 @@
     <article id="early-childhood-centre">
       <h3><button class="name spot" id="j1-h" type="button" aria-expanded="false"><img src="assets/logo-curious-kind.svg" width="1514" height="219" alt="Curious Kind"></button></h3>
       <div class="text spot more" id="j1-t"><p class="when"><i class="off"></i>2020 to 2025. On pause</p>
-        <p>Our early childhood centre on Sukhumvit Soi 38 welcomed children aged 18 months to 5 years. It was play based and Reggio inspired, with a curriculum built on the Early Years Foundation Stage (EYFS), and an atelierista worked alongside our educators. We ran a full-time preschool programme, a part-time preschool programme, playgroups, holiday camps and parent workshops. The centre is on pause for now, and we plan to reopen in the future.</p></div>
+        <p>Our early childhood centre on Sukhumvit Soi 38 welcomed children aged 18 months to 5 years. It was play based and Reggio inspired, with a curriculum built on the Early Years Foundation Stage (EYFS), and an atelierista worked alongside our educators. We ran a full-time preschool programme, a part-time preschool programme, playgroups, holiday camps and parent workshops. The centre is on pause for now, and we plan to reopen in the future.</p><p><a href="mailto:praew@curiouskind.org" data-register>Register interest</a></p></div>
       <figure class="pic spot more" id="j1-a"><img src="images/parachute.webp" width="1366" height="2048" decoding="async" alt="Children in the garden lifting a big rainbow parachute"></figure>
       <figure class="pic spot more" id="j1-b"><img src="images/building-site.webp" width="1366" height="1008" decoding="async" alt="Two children building with toy bricks on the classroom floor, with a yellow digger beside them"></figure>
       <figure class="pic spot more" id="j1-c"><img src="images/projector-play.webp" width="1300" height="1838" decoding="async" alt="Two children playing with wooden spools and toy animals in the light of a projector"></figure>
@@ -119,10 +119,30 @@
   <div><button id="no" type="button">Reject</button><button id="yes" type="button">Accept</button></div>
 </section>
 
+<button class="bar" id="ask" type="button" data-register>Register interest</button>
+
+<dialog id="register" aria-labelledby="r-title">
+  <button class="shut x" type="button" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  <form>
+    <h2 id="r-title">Early Years House</h2>
+    <p class="lead-in">We’re planning a small morning class for children aged 18 months to 3. We hope to open in late 2027.</p>
+    <div class="row two"><label>First name<input name="first" autocomplete="given-name" maxlength="60" required></label><label>Last name<input name="last" autocomplete="family-name" maxlength="60" required></label></div>
+    <label class="row">Email<input name="email" type="email" autocomplete="email" maxlength="120" required></label>
+    <fieldset class="row"><legend>Your child’s date of birth</legend><div class="three"><select name="day" aria-label="Day" required><option value="">Day</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option><option>11</option><option>12</option><option>13</option><option>14</option><option>15</option><option>16</option><option>17</option><option>18</option><option>19</option><option>20</option><option>21</option><option>22</option><option>23</option><option>24</option><option>25</option><option>26</option><option>27</option><option>28</option><option>29</option><option>30</option><option>31</option></select><select name="month" aria-label="Month" required><option value="">Month</option><option value="1">January</option><option value="2">February</option><option value="3">March</option><option value="4">April</option><option value="5">May</option><option value="6">June</option><option value="7">July</option><option value="8">August</option><option value="9">September</option><option value="10">October</option><option value="11">November</option><option value="12">December</option></select><select name="year" aria-label="Year" required><option value="">Year</option></select></div></fieldset>
+    <fieldset class="row"><legend>Programme of interest</legend><div class="pick"><label><input type="radio" name="programme" value="5-Day (Mon to Fri)" required><span><b>5-Day</b>Mon to Fri</span></label><label><input type="radio" name="programme" value="3-Day (Mon, Wed, Fri)"><span><b>3-Day</b>Mon, Wed, Fri</span></label><label><input type="radio" name="programme" value="2-Day (Tue, Thu)"><span><b>2-Day</b>Tue, Thu</span></label><label><input type="radio" name="programme" value="Not sure yet"><span><b>Not sure yet</b>Help me choose</span></label></div></fieldset>
+    <input class="trap" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+    <button class="send" type="submit">Register interest</button>
+    <p class="say" role="status"></p>
+    <p class="small">Registering is free and doesn’t reserve a place. We’ll only use your details to contact you about the House. <a href="privacy.html">Privacy policy</a></p>
+  </form>
+  <div class="done" hidden><h2></h2><p></p><p class="note"></p><button class="shut send" type="button">Close</button></div>
+</dialog>
+
 <dialog id="paper" aria-label="Privacy and terms"><header><img src="assets/logo-curious-kind.svg" alt="" width="166" height="24"><button type="button">Close</button></header><div class="scroll" tabindex="0"><div class="paper"></div></div></dialog>
 
 <script src="js/canvas.js"></script>
 <script src="js/consent.js"></script>
 <script src="js/snailbird.js"></script>
+<script src="js/register.js"></script>
 </body>
 </html>
