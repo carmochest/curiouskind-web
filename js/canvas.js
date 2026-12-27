@@ -50,6 +50,11 @@
   let W, H, narrow, place = 'home', S = sheets.home, near = null;
   const cam = { x: 0, y: 0, z: 1 }, vel = { x: 0, y: 0 };
   let flight = null;
+  /* One movement for everything: quick to answer, then a long soft landing. The camera, a project's details and the pebbles
+     all share this curve and length, and the browser runs them itself, so a busy moment in the script cannot make them stutter. */
+  const EASE = t => (1 - (1 + 7.5 * t) * Math.exp(-7.5 * t)) / (1 - 8.5 * Math.exp(-7.5)), STEPS = [...Array(41)].map((_, i) => EASE(i / 40));
+  const CURVE = (c => CSS.supports('transition-timing-function', c) ? c : 'cubic-bezier(.22,.5,.2,1)')(`linear(${STEPS.map(v => v.toFixed(4)).join()})`);
+  root.style.setProperty('--curve', CURVE);
 
   /* put the three logos somewhere new: well apart, clear of the menu and the pen, and not where they were last time */
   function deal() {
@@ -150,7 +155,7 @@
   }
   const beyond = () => { const [l, r, t, b] = edges(), e = 1 / cam.z / dpr; /* resting on a whole pixel may be a hair past the edge */ return cam.x < l - e || cam.x > r + e || cam.y < t - e || cam.y > b + e; };
   let crisp, flat = 0; /* `flat`: the zoom the canvas was drawn at. While it stays the same the drawing is sharp, and keeping it ready saves a hitch at the next touch */
-  function rest() { if (pointers.size) crisp = setTimeout(rest, 180); else { world.style.willChange = ''; flat = 0; } }
+  function rest() { if (pointers.size) crisp = setTimeout(rest, 180); else { world.style.willChange = ''; flat = 0; sharpen(); } }
   function paint(free) {
     if (!flight && !free) limit(); /* a flight's end is worked out before it leaves, so that it never has to be corrected on arrival */
     if (!flat) { flat = cam.z; world.style.willChange = 'transform'; }
@@ -159,19 +164,30 @@
   }
   /* a hand on the canvas stops a flight where it is, without a jerk back to the edges */
   function halt() {
-    vel.x = vel.y = 0; if (!flight) { grip(); return; } flight = null; const b = S.open || S.b;
+    vel.x = vel.y = 0; if (!flight) { grip(); return; } drop(); paint(true); const b = S.open || S.b;
     S.open = { l: Math.min(b.l, cam.x), t: Math.min(b.t, cam.y), r: Math.max(b.r, cam.x + W / cam.z), b: Math.max(b.b, cam.y + H / cam.z) }; grip();
   }
   function zoomAt(z, px, py) {
     z = clamp(z, lowZ(), MOST); cam.x += px / cam.z - px / z; cam.y += py / cam.z - py / z; cam.z = z;
   }
-  function fly(to, ms = 800) {
-    vel.x = vel.y = 0; to = { ...to };
+  /* where a flight has got to: the target grows straight out of where it was */
+  function along({ from, to }, t) {
+    if (t >= 1) return { ...to };
+    const e = EASE(t), z = from.z * (to.z / from.z) ** e, k = Math.abs(to.z - from.z) < .001 ? e : (1 / z - 1 / from.z) / (1 / to.z - 1 / from.z);
+    return { z, x: from.x + (to.x - from.x) * k, y: from.y + (to.y - from.y) * k };
+  }
+  const follow = () => { const t = clamp((flight.anim.currentTime || 0) / flight.ms, 0, 1); Object.assign(cam, along(flight, t)); return t; };
+  /* leave a flight where it is now */
+  function drop() { if (!flight) return; follow(); flight.anim.cancel(); flight = null; root.classList.remove('flying'); dispatchEvent(new Event('land')); }
+  function fly(to, ms = 900) {
+    vel.x = vel.y = 0; to = { ...to }; drop();
     if (S.shown) settle(to); else S.open = null;
     limit(to);
-    if (calm.matches || !ms) { Object.assign(cam, to); flight = null; paint(); return; }
-    const c = o => ({ x: o.x + W / o.z / 2, y: o.y + H / o.z / 2 });
-    flight = { from: { ...cam }, to, a: c(cam), b: c(to), t0: performance.now(), ms }; wake();
+    if (calm.matches || !ms) { Object.assign(cam, to); paint(); return; }
+    const f = { from: { ...cam }, to, ms }, n = Math.ceil(ms / 12), look = c => `translate(${-c.x * c.z}px,${-c.y * c.z}px) scale(${c.z})`;
+    clearTimeout(crisp); flat = to.z; world.style.willChange = 'transform'; world.style.setProperty('--ms', ms + 'ms'); root.classList.add('flying'); dispatchEvent(new Event('fly'));
+    f.anim = world.animate([...Array(n + 1)].map((_, i) => ({ transform: look(along(f, i / n)) })), { duration: ms }); world.style.transform = look(to); /* where it stays once the movement is over */
+    flight = f; wake();
   }
   const overview = () => {
     const z = homeZ();
@@ -179,9 +195,17 @@
     if (narrow) return { z, x: S.w / 2 - W / z / 2, y: near ? clamp(cam.y + H / cam.z / 2 - H / z / 2, 0, Math.max(0, S.b.b - H / z)) : 0 };
     return { z, x: S.w / 2 - W / z / 2, y: S.h / 2 - H / z / 2 - 10 / z };
   };
-  /* unpack a project's pictures ahead of time, one by one, so that opening it never has to wait for them */
-  let ready = false;
-  async function unpack() { if (ready) return; ready = true; for (const i of all('article .pic img')) await i.decode().catch(() => {}); }
+  /* A project opens with copies of its pictures that are just big enough, because eight full-size photos at once would hold the
+     movement up. They are unpacked ahead of time; the full photo takes over when the visitor goes closer. */
+  const shots = all('article .pic img').map(img => ({ img, full: img.getAttribute('src'), small: img.dataset.small, wide: +img.dataset.wide }));
+  const enough = (o, z) => o.img.offsetWidth * z * Math.min(devicePixelRatio || 1, 3) <= o.wide;
+  async function use(o, src) {
+    if (o.now === src || (!o.now && src === o.full && o.img.complete && o.img.getAttribute('src') === src)) return; o.now = src;
+    const i = new Image(); i.src = src; await i.decode().catch(() => {}); if (o.now === src) o.img.src = src;
+  }
+  const openZ = a => { const q = a.view || a.space; return a.view ? Math.min((W - 70) / q.w, (H - TOP - BOT - 16) / q.h, 1.05) : Math.max((W - 60) / q.w, .62); };
+  async function unpack() { for (const o of shots) if (!o.img.closest('.open')) await use(o, enough(o, openZ(o.img.closest('article'))) ? o.small : o.full); for (const o of shots) await o.img.decode().catch(() => {}); }
+  function sharpen() { if (S.shown) for (const o of shots) if (S.shown.contains(o.img) && o.now !== o.full && !enough(o, cam.z)) use(o, o.full); }
   function mark(el) { /* what the visitor is close to; inside a project, that project is open */
     near?.classList.remove('near'); near = el; el?.classList.add('near');
     const open = el?.closest('article') || null, was = S.shown || null; if (open === was) return;
@@ -190,7 +214,7 @@
     if (open) { /* let the view roam over the details too, and roll the pebbles out of their way */
       const o = open.space;
       for (const p of S.loose) if (!p.made && open.parts.some(q => p.x > q.x - p.r && p.x < q.x + q.w + p.r && p.y > q.y - p.r && p.y < q.y + q.h + p.r)) {
-        const to = free(S, p.w, p.h, 16, open.parts); p.goal = to ? { x: to.x + p.w / 2, y: to.y + p.h / 2 } : { x: p.x < o.x + o.w / 2 ? Math.min(0, o.x) - 90 : Math.max(S.w, o.x + o.w) + 90, y: p.y }; /* no room left: roll off the side */
+        const to = free(S, p.w, p.h, 16, open.parts); roll(p, to ? { x: to.x + p.w / 2, y: to.y + p.h / 2 } : { x: p.x < o.x + o.w / 2 ? Math.min(0, o.x) - 90 : Math.max(S.w, o.x + o.w) + 90, y: p.y }); /* no room left: roll off the side */
       }
       wake();
     } else S.open = null;
@@ -204,7 +228,7 @@
   function zoomTo(el, ms) {
     const q = el.view || rect(el), pic = el.matches('.pic'), air = narrow ? pic ? 30 : Math.min(60, W * .15) : 70, room = H - TOP - BOT;
     let z = Math.min((W - air) / q.w, (room - 16) / q.h);
-    const most = pic ? Math.max(clamp(el.firstElementChild.naturalWidth / q.w / dpr, 0, 2), cam.z * 1.08) /* only as close as the picture stays sharp */ : Math.max(narrow ? .72 : 1.05, homeZ() * 1.3);
+    const most = pic ? Math.max(clamp(el.firstElementChild.getAttribute('width') / q.w / dpr, 0, 2), cam.z * 1.08) /* only as close as the picture stays sharp */ : Math.max(narrow ? .72 : 1.05, homeZ() * 1.3);
     if (narrow && !pic) z = Math.max(z, Math.min((W - air) / q.w, .62)); /* long text on a phone: fill the width, then scroll */
     z = clamp(z, homeZ() * (el.matches('.spot') ? 1.12 : 1), most);
     const tall = q.h * z > room, from = near?.matches('.pic') && el.contains(near) && narrow ? rect(near) : null; /* back from a picture on a phone: stay beside it */
@@ -214,9 +238,9 @@
 
   /* put one sheet on the table and clear the others away */
   function show(id) {
-    const change = id !== place; mark(null); place = id; S = sheets[id]; held = null; flight = null;
+    const change = id !== place; drop(); mark(null); place = id; S = sheets[id]; held = null;
     for (const k in sheets) { sheets[k].el.classList.toggle('on', k === id); sheets[k].el.inert = k !== id; }
-    view.style.backgroundColor = TINT[id]; root.classList.toggle('at-home', id === 'home'); if (id === 'projects') unpack();
+    view.style.backgroundColor = TINT[id]; root.classList.toggle('at-home', id === 'home'); if (id === 'projects') setTimeout(unpack, 60);
     all('#nav nav a').forEach(a => a.hash === '#' + id ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
     if (change && !calm.matches) S.region.animate([{ opacity: 0, translate: '0 60px' }, { opacity: 1, translate: '0 0' }], { duration: 560, easing: 'cubic-bezier(.2,.8,.3,1)' });
     return change;
@@ -226,7 +250,7 @@
     if (!region) return;
     const change = show(region.id) || first;
     if (change) { if (S.id === 'projects' && !first) { deal(); layout(); } scatter(S); }
-    if (el === region) zoomOut(change ? 0 : 800);
+    if (el === region) zoomOut(change ? 0 : 900);
     else { if (change) zoomOut(0); zoomTo(el, first ? 0 : 1100); }
     wake();
   }
@@ -253,6 +277,17 @@
     const spare = q.loose.filter(o => !o.made); if (spare.length > 60) { q.loose.splice(q.loose.indexOf(spare[24]), 1); spare[24].el.remove(); }
   }
   const set = p => p.el.style.transform = `translate(${p.x - p.w / 2}px,${p.y - p.h / 2}px) rotate(${p.a}deg)`;
+  /* roll a pebble to a new place, along with the camera; `stay` stops it on the way */
+  function roll(p, to) {
+    stay(p); const from = { x: p.x, y: p.y, a: p.a }, a = p.a + (to.x - p.x) * .5, was = p.el.style.transform; p.vx = p.vy = 0;
+    Object.assign(p, to, { a }); set(p); if (calm.matches) return;
+    const anim = p.el.animate([{ transform: was }, { transform: p.el.style.transform }], { duration: 900, easing: CURVE }); p.roll = { anim, from };
+    anim.onfinish = () => { if (p.roll?.anim === anim) p.roll = null; };
+  }
+  function stay(p) {
+    if (!p.roll) return; const { anim, from } = p.roll, e = EASE(clamp((anim.currentTime || 0) / 900, 0, 1)); p.roll = null; anim.cancel();
+    for (const k in from) p[k] = from[k] + (p[k] - from[k]) * e; set(p);
+  }
   function step() {
     const L = S.loose, b = S.b; let moving = false;
     for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
@@ -264,10 +299,7 @@
       if (p !== held && !p.made) { p.vx -= nx * f; p.vy -= ny * f; } if (q !== held && !q.made) { q.vx += nx * f; q.vy += ny * f; }
     }
     for (const p of L) {
-      if (p.goal) {
-        const dx = p.goal.x - p.x, dy = p.goal.y - p.y; if (p === held || Math.hypot(dx, dy) < 2) p.goal = null;
-        else { p.x += dx * .09; p.y += dy * .09; p.a += dx * .05; p.vx = p.vy = 0; set(p); moving = true; } continue;
-      }
+      if (p.roll) continue;
       if (p === held || Math.abs(p.vx) + Math.abs(p.vy) < .08) continue;
       moving = true; p.x += p.vx; p.y += p.vy; if (!p.made) p.a += p.vx * .9; p.vx *= .94; p.vy *= .94;
       if (p.x < b.l + 40 || p.x > b.r - 40) { p.vx *= -.8; p.x = clamp(p.x, b.l + 40, b.r - 40); }
@@ -477,12 +509,8 @@
   function tick(now) {
     let busy = false;
     if (flight) {
-      const f = flight, t = clamp((now - f.t0) / f.ms, 0, 1), e = t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2, z = f.from.z * (f.to.z / f.from.z) ** e;
-      /* move so that the target grows straight out of where it was */
-      const k = Math.abs(f.to.z - f.from.z) < .001 ? e : (1 / z - 1 / f.from.z) / (1 / f.to.z - 1 / f.from.z);
-      cam.z = z; cam.x = f.from.x + (f.to.x - f.from.x) * k; cam.y = f.from.y + (f.to.y - f.from.y) * k;
-      if (t === 1) { Object.assign(cam, f.to); flight = null; }
-      paint(); if (t === 1) { clearTimeout(crisp); world.style.willChange = ''; flat = 0; } /* sharp the moment it arrives */ busy = true;
+      busy = true;
+      if (follow() === 1) { drop(); paint(); clearTimeout(crisp); world.style.willChange = ''; flat = 0; /* sharp the moment it arrives */ sharpen(); }
     } else if (!pointers.size && (Math.abs(vel.x) + Math.abs(vel.y) > .15 || beyond())) {
       const [l, r, t, b] = edges(), ms = clamp(now - last, 0, 40), x = coast('x', l, r, ms), y = coast('y', t, b, ms);
       if (!x && !y) vel.x = vel.y = 0; paint(x || y); busy = true;
@@ -507,7 +535,7 @@
         const m = at(e), dip = S.loose.findLast(p => !p.made && Math.hypot(p.x - m.x, p.y - m.y) < p.r); if (dip) choose(dip.crayon); /* start on a pebble to draw in its colour */
         stroke = [glass(e)]; return; }
       held = e.target.loose || madeAt(at(e)) || null;
-      if (held) { held.vx = held.vy = 0; S.el.append(held.el); wake(); }
+      if (held) { stay(held); held.vx = held.vy = 0; S.el.append(held.el); wake(); }
     } else { pinch = null; held = null; wipe(); }
   });
   addEventListener('pointermove', e => {

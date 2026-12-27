@@ -67,15 +67,17 @@ html:not(.live) .spot{display:block;margin-block:28px}
 .live .when{margin:0 0 14px}
 .live .about{font-size:32px;line-height:1.48}.live .about .lead{font-size:46px;line-height:1.3;letter-spacing:-.01em}
 /* projects: only the titles, until one is pressed */
-/* the details finish just before the canvas does, so that everything comes to rest in one movement */
-.name{transition:transform .68s cubic-bezier(.3,.8,.3,1),opacity .4s}
+/* the details keep time with the canvas: same curve, same length (see EASE in canvas.js) */
+.name{transition:transform var(--ms,.9s) var(--curve,ease-out),opacity .4s}
 /* no resizing on hover, which would soften them: the other two step back instead */
 @media(hover:hover){.live .projects:not(.one):has(.name:hover) .name:not(:hover){opacity:.3}}
 .live .one .name{opacity:0;pointer-events:none}
 .live .one .open .name{opacity:1;pointer-events:auto;cursor:zoom-out;transform:scale(var(--k))}
 .live .text{font-size:28px;cursor:default}
-.live .more{opacity:0;visibility:hidden;transform:translate(var(--fx),var(--fy)) scale(.5);transition:opacity .45s,transform .68s cubic-bezier(.25,.8,.3,1),visibility .68s}
+.live .more{opacity:0;visibility:hidden;transform:translate(var(--fx),var(--fy)) scale(.5);transition:opacity .4s,transform var(--ms,.9s) var(--curve,ease-out),visibility .4s}
 .live .open .more{opacity:1;visibility:inherit;transform:none}
+/* each in a layer of its own while they are out, so that nothing has to be painted again on the way */
+.flying .one .name,.flying .more{will-change:transform,opacity}
 /* contact */
 .live .hi{text-align:center;font-size:40px;line-height:1.75}
 .live .hi p{margin:0}.live .hi .title{font-size:200px;margin-bottom:36px}

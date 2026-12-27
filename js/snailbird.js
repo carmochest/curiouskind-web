@@ -31,7 +31,10 @@
     ball.getAnimations().forEach(a => a.cancel());
     await go(s, [{ transform: 'scale(.35)', opacity: 1 }, { transform: 'scale(1.18)', opacity: 1, offset: .55 }, { transform: 'scale(1)', opacity: 1 }], 320);
   }
-  const seen = async () => { while (document.hidden || document.querySelector('dialog[open]')) await wait(600); };
+  const seen = async () => { while (document.hidden || document.querySelector('dialog[open]') || document.documentElement.classList.contains('flying')) await wait(300); };
+  /* it holds still while the canvas is moving, which leaves the browser free for that */
+  addEventListener('fly', () => svg.getAnimations({ subtree: true }).forEach(a => a.playState === 'running' && a.pause()));
+  addEventListener('land', () => svg.getAnimations({ subtree: true }).forEach(a => a.playState === 'paused' && a.play()));
   await wait(2500);
   for (;;) {
     await seen();
