@@ -74,6 +74,7 @@ html:not(.live) .spot{display:block;margin-block:28px}
 .live .one .name{opacity:0;pointer-events:none}
 .live .one .open .name{opacity:1;pointer-events:auto;cursor:zoom-out;transform:scale(var(--k))}
 .live .text{font-size:28px;cursor:default}
+.live .text .links{line-height:1.9}.live .text .links a{padding:.28em 0} /* room for a finger on each */
 /* the moving marks in the SPARK and Today We Read logos, laid over the lettering */
 .moving-mark{position:absolute;display:block;pointer-events:none;will-change:transform}
 /* the raisin that sits and stands: every part is a sheet the size of the logo, laid over it */
