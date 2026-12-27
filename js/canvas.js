@@ -31,11 +31,12 @@
     j2: { view: [-1010, -310, 2020, 1000], wide: { t: [-300, 215, 600], a: [-1030, -280, 580], b: [-920, 260, 470], c: [450, 260, 560], d: [640, -300, 170] },
       narrow: { t: [0, 640, 100], a: [0, 600, 140], c: [80, 560, 130], b: [0, 540, 130], d: [220, 220, 130] } },
     j3: { view: [-990, -270, 1980, 980], wide: { t: [-300, 295, 600], a: [-940, -170, 500], b: [430, -230, 440], c: [600, 230, 310] },
-      narrow: { t: [0, 640, 100], a: [20, 590, 140], b: [0, 370, 130], c: [420, 220, 0, 'b', 170] } }
+      narrow: { t: [0, 640, 100], a: [20, 590, 140], b: [0, 370, 130], c: [420, 220, 0, 'b', 170] } },
+    j4: { view: [-640, -330, 1280, 660], wide: { t: [-300, 150, 600] }, narrow: { t: [0, 640, 60] } }
   };
   /* How wide each logo is, and how much of that is left once its details are out. */
-  const LOGO = { wide: { 'j1-h': 760, 'j2-h': 560, 'j3-h': 290 }, narrow: { 'j1-h': 640, 'j2-h': 480, 'j3-h': 260 } };
-  const SHRINK = { wide: { j1: .7, j2: .86, j3: 1.05 }, narrow: { j1: .84, j2: .8, j3: .9 } };
+  const LOGO = { wide: { 'j1-h': 760, 'j2-h': 560, 'j3-h': 290, 'j4-h': 470 }, narrow: { 'j1-h': 640, 'j2-h': 480, 'j3-h': 260, 'j4-h': 470 } };
+  const SHRINK = { wide: { j1: .7, j2: .86, j3: 1.05, j4: 1 }, narrow: { j1: .84, j2: .8, j3: .9, j4: 1 } };
 
   /* one sheet per section */
   const sheets = {};
@@ -56,24 +57,24 @@
   const CURVE = (c => CSS.supports('transition-timing-function', c) ? c : 'cubic-bezier(.22,.5,.2,1)')(`linear(${STEPS.map(v => v.toFixed(4)).join()})`);
   root.style.setProperty('--curve', CURVE);
 
-  /* put the three logos somewhere new: well apart, clear of the menu and the pen, and not where they were last time */
-  let dealt = null; /* worked out ahead, while nothing moves */
+  /* put the logos somewhere new: well apart, clear of the menu and the pen, and not where they were last time */
+  let first = true, dealt = null; /* worked out ahead, while nothing moves */
   function deal() {
     const key = [W, H, narrow].join(), kind = narrow ? 'narrow' : 'wide';
     PLAN.projects[kind] = dealt?.key === key ? dealt.set : arrange(); dealt = null;
-    setTimeout(() => { if (!flight) dealt = { key: [W, H, narrow].join(), set: arrange() }; }, 2500);
+    setTimeout(() => { if (!flight) dealt = { key: [W, H, narrow].join(), set: arrange() }; }, first ? 300 : 1500); first = false;
   }
   function arrange() {
     const kind = narrow ? 'narrow' : 'wide', plan = PLAN.projects, ids = Object.keys(LOGO[kind]), old = plan[kind];
-    const w = narrow ? 1080 : plan.size[0], h = narrow ? Math.max(H < W ? 1250 : 1480, w * H / W) : plan.size[1], side = narrow ? 70 : 130, top = narrow ? 260 : 190, bottom = narrow ? 230 : 190;
+    const w = narrow ? 1080 : plan.size[0], h = narrow ? Math.max(H < W ? 1560 : 1540, w * H / W) : plan.size[1], side = narrow ? 70 : 130, top = narrow ? 260 : 190, bottom = narrow ? 230 : 190;
     let best = null, most = -1e9;
-    for (let n = 0, good = 0; n < 6000 && good < 8; n++) {
+    for (let n = 0, good = 0; n < 6000 && good < (n < 1200 ? 8 : 1); n++) {
       const set = ids.map(i => { const v = LOGO[kind][i], img = document.getElementById(i).firstChild, t = v * img.getAttribute('height') / img.getAttribute('width'); return { i, w: v, h: t, x: rnd(side, w - side - v), y: rnd(top, h - bottom - t) }; });
       let gap = 1e9; set.forEach((a, k) => set.slice(k + 1).forEach(b => gap = Math.min(gap, Math.max(a.x - b.x - b.w, b.x - a.x - a.w, a.y - b.y - b.h, b.y - a.y - a.h))));
       const cy = set.map(a => a.y + a.h / 2), cx = set.map(a => a.x + a.w / 2), wide = Math.max(...cx) - Math.min(...cx), tall = Math.max(...cy) - Math.min(...cy);
       const far = Math.min(...set.map(a => old[a.i] ? Math.hypot(a.x - old[a.i][0], a.y - old[a.i][1]) : 1e9));
       /* enough: room between them, spread over the sheet, not in a line, and moved since last time */
-      const lack = Math.min(gap - (narrow ? 90 : 200), wide - w * (narrow ? .26 : .5), tall - h * (narrow ? .4 : .28), far - w * .14, w * .09 - Math.abs(cx.reduce((a, b) => a + b) / 3 - w / 2), h * .08 - Math.abs(cy.reduce((a, b) => a + b) / 3 - h / 2), 0); /* and balanced about the middle */
+      const lack = Math.min(gap - (narrow ? 90 : 200), wide - w * (narrow ? .26 : .5), tall - h * (narrow ? .4 : .28), far - w * .14, w * .09 - Math.abs(cx.reduce((a, b) => a + b) / cx.length - w / 2), h * .08 - Math.abs(cy.reduce((a, b) => a + b) / cy.length - h / 2), 0); /* and balanced about the middle */
       if (lack > most || (lack === 0 && Math.random() < .5)) { most = lack; best = set; } if (lack === 0) good++;
     }
     return Object.fromEntries(best.map(a => [a.i, narrow ? [a.x, a.w, 0, a.y] : [a.x, a.y, a.w]]));
