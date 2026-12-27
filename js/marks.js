@@ -12,22 +12,27 @@ const MOVING = true;
   /* ---- SPARK: a pen draws the spark, it stays a while, the pen takes it back, and the next one comes ---- */
   for (const m of spark) m.shape = new Path2D(m.art);
   const LOOP = 30000, BACK = 900, GAP = 120, DRAW = 1500, SWAP = 4000; /* one long loop, shared with js/raisin.js, in which one logo moves at a time */
+  /* the pen follows each line of the spark, far enough to cover all of it. `pace` makes the spark itself grow evenly: the pen hurries where it goes over a part twice */
+  const along = (list, v) => { v = clamp(v) * (list.length - 1); const i = Math.min(list.length - 2, v | 0); return list[i] + (list[i + 1] - list[i]) * (v - i); };
+  const pen = (g, s, p) => {
+    g.lineCap = g.lineJoin = 'round'; g.strokeStyle = '#000';
+    s.rays.forEach((line, i) => {
+      const n = line.map((q, k) => k ? Math.hypot(q[0] - line[k - 1][0], q[1] - line[k - 1][1]) : 0), lag = s.rays.length > 1 ? .3 : 0;
+      let left = n.reduce((a, b) => a + b) * clamp((p - i / s.rays.length * lag) / (1 - lag)); if (left <= 0) return;
+      g.lineWidth = s.width * Math.min(1, left / s.width / .8); /* it starts as a point, not as a blot */
+      g.beginPath(); g.moveTo(...line[0]);
+      for (let k = 1; k < line.length && left > 0; k++) { const [a, b] = line[k - 1], [c, d] = line[k], v = Math.min(1, left / n[k]); g.lineTo(a + (c - a) * v, b + (d - b) * v); left -= n[k]; }
+      g.stroke();
+    });
+  };
+  window.sparkPen = pen; /* for source/pace.js */
   const drawSpark = (g, t) => { /* it starts with the first spark complete, like the still logo */
     const k = t % LOOP - SWAP, round = Math.floor(t / LOOP), m = spark[(round + (k >= BACK ? 1 : 0)) % spark.length];
     const p = k < 0 ? 1 : k < BACK ? 1 - k / BACK : clamp((k - BACK - GAP) / DRAW); if (p <= 0) return;
     g.translate(m.x, m.y); g.scale(m.s, m.s); g.translate(-m.from[0], -m.from[1]); g.fillStyle = m.color;
     if (p < 1) {
-      const s = m.spine; g.lineWidth = s.width; g.lineCap = g.lineJoin = 'round'; g.strokeStyle = '#000';
-      if (s.type === 'rays') {
-        g.beginPath(); g.arc(s.cx, s.cy, s.width * .45 * clamp(p * 6), 0, 7); g.fill();
-        s.rays.forEach(([a, b, c, d], i) => { const q = out(clamp((p - i / s.rays.length * .35) / .65)); if (!q) return; g.beginPath(); g.moveTo(a, b); g.lineTo(a + (c - a) * q, b + (d - b) * q); g.stroke(); });
-      } else {
-        let left = s.points.slice(1).reduce((n, q, i) => n + Math.hypot(q[0] - s.points[i][0], q[1] - s.points[i][1]), 0) * soft(p); g.beginPath(); g.moveTo(...s.points[0]);
-        for (let i = 1; i < s.points.length && left > 0; i++) { const [a, b] = s.points[i - 1], [c, d] = s.points[i], n = Math.hypot(c - a, d - b), q = Math.min(1, left / n); g.lineTo(a + (c - a) * q, b + (d - b) * q); left -= n; }
-        g.stroke();
-      }
+      pen(g, m.spine, along(m.spine.pace, .4 * p + .6 * p * p * (3 - 2 * p)));
       g.globalCompositeOperation = 'source-in'; g.fill(m.shape); g.globalCompositeOperation = 'source-over'; /* the spark shows only where the pen has been */
-      g.globalAlpha = clamp((p - .78) / .22); g.fill(m.shape); g.globalAlpha = 1;
     } else g.fill(m.shape);
   };
   const sparkRests = t => { const k = t % LOOP - SWAP; return k < 0 || k > BACK + GAP + DRAW; };
