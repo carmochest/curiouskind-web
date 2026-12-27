@@ -57,7 +57,13 @@
   root.style.setProperty('--curve', CURVE);
 
   /* put the three logos somewhere new: well apart, clear of the menu and the pen, and not where they were last time */
+  let dealt = null; /* worked out ahead, while nothing moves */
   function deal() {
+    const key = [W, H, narrow].join(), kind = narrow ? 'narrow' : 'wide';
+    PLAN.projects[kind] = dealt?.key === key ? dealt.set : arrange(); dealt = null;
+    setTimeout(() => { if (!flight) dealt = { key: [W, H, narrow].join(), set: arrange() }; }, 2500);
+  }
+  function arrange() {
     const kind = narrow ? 'narrow' : 'wide', plan = PLAN.projects, ids = Object.keys(LOGO[kind]), old = plan[kind];
     const w = narrow ? 1080 : plan.size[0], h = narrow ? Math.max(H < W ? 1250 : 1480, w * H / W) : plan.size[1], side = narrow ? 70 : 130, top = narrow ? 260 : 190, bottom = narrow ? 230 : 190;
     let best = null, most = -1e9;
@@ -70,7 +76,7 @@
       const lack = Math.min(gap - (narrow ? 90 : 200), wide - w * (narrow ? .26 : .5), tall - h * (narrow ? .4 : .28), far - w * .14, w * .09 - Math.abs(cx.reduce((a, b) => a + b) / 3 - w / 2), h * .08 - Math.abs(cy.reduce((a, b) => a + b) / 3 - h / 2), 0); /* and balanced about the middle */
       if (lack > most || (lack === 0 && Math.random() < .5)) { most = lack; best = set; } if (lack === 0) good++;
     }
-    plan[kind] = Object.fromEntries(best.map(a => [a.i, narrow ? [a.x, a.w, 0, a.y] : [a.x, a.y, a.w]]));
+    return Object.fromEntries(best.map(a => [a.i, narrow ? [a.x, a.w, 0, a.y] : [a.x, a.y, a.w]]));
   }
   function layout() {
     W = view.clientWidth; H = view.clientHeight; narrow = W < 900 || H < 520; /* phones, held either way, and narrow windows */
@@ -155,7 +161,9 @@
   }
   const beyond = () => { const [l, r, t, b] = edges(), e = 1 / cam.z / dpr; /* resting on a whole pixel may be a hair past the edge */ return cam.x < l - e || cam.x > r + e || cam.y < t - e || cam.y > b + e; };
   let crisp, flat = 0; /* `flat`: the zoom the canvas was drawn at. While it stays the same the drawing is sharp, and keeping it ready saves a hitch at the next touch */
-  function rest() { if (pointers.size) crisp = setTimeout(rest, 180); else { world.style.willChange = ''; flat = 0; sharpen(); } }
+  function rest() { if (pointers.size) crisp = setTimeout(rest, 180); else redraw(); }
+  /* draw everything again at this zoom. Photos are only at their sharpest once `will-change` is off, so it never stays on */
+  function redraw() { clearTimeout(crisp); world.style.willChange = ''; flat = 0; sharpen(); }
   function paint(free) {
     if (!flight && !free) limit(); /* a flight's end is worked out before it leaves, so that it never has to be corrected on arrival */
     if (!flat) { flat = cam.z; world.style.willChange = 'transform'; }
@@ -197,15 +205,17 @@
   };
   /* A project opens with copies of its pictures that are just big enough, because eight full-size photos at once would hold the
      movement up. They are unpacked ahead of time; the full photo takes over when the visitor goes closer. */
-  const shots = all('article .pic img').map(img => ({ img, full: img.getAttribute('src'), small: img.dataset.small, wide: +img.dataset.wide }));
+  const shots = all('.pic img').map(img => ({ img, full: img.getAttribute('src'), small: img.dataset.small, wide: +img.dataset.wide }));
   const enough = (o, z) => o.img.offsetWidth * z * Math.min(devicePixelRatio || 1, 3) <= o.wide;
   async function use(o, src) {
     if (o.now === src || (!o.now && src === o.full && o.img.complete && o.img.getAttribute('src') === src)) return; o.now = src;
     const i = new Image(); i.src = src; await i.decode().catch(() => {}); if (o.now === src) o.img.src = src;
   }
-  const openZ = a => { const q = a.view || a.space; return a.view ? Math.min((W - 70) / q.w, (H - TOP - BOT - 16) / q.h, 1.05) : Math.max((W - 60) / q.w, .62); };
-  async function unpack() { for (const o of shots) if (!o.img.closest('.open')) await use(o, enough(o, openZ(o.img.closest('article'))) ? o.small : o.full); for (const o of shots) await o.img.decode().catch(() => {}); }
-  function sharpen() { if (S.shown) for (const o of shots) if (S.shown.contains(o.img) && o.now !== o.full && !enough(o, cam.z)) use(o, o.full); }
+  const openZ = a => { if (!a) return homeZ(); const q = a.view || a.space; return a.view ? Math.min((W - 70) / q.w, (H - TOP - BOT - 16) / q.h, 1.05) : Math.max((W - 60) / q.w, .62); };
+  const small = o => enough(o, openZ(o.img.closest('article'))) ? o.small : o.full;
+  /* the page in front first, then the other one, so that both are ready before anyone gets there */
+  async function unpack() { for (const id of ['projects', 'about'].sort((a, b) => (b === place) - (a === place))) { const set = shots.filter(o => sheets[id].el.contains(o.img)); for (const o of set) if (id !== place || (!o.img.closest('.open') && !near)) await use(o, small(o)); for (const o of set) await o.img.decode().catch(() => {}); } }
+  function sharpen() { for (const o of shots) if ((S.shown || S.region).contains(o.img) && o.now !== o.full && !enough(o, cam.z)) use(o, o.full); }
   function mark(el) { /* what the visitor is close to; inside a project, that project is open */
     near?.classList.remove('near'); near = el; el?.classList.add('near');
     const open = el?.closest('article') || null, was = S.shown || null; if (open === was) return;
@@ -240,7 +250,7 @@
   function show(id) {
     const change = id !== place; drop(); mark(null); place = id; S = sheets[id]; held = null;
     for (const k in sheets) { sheets[k].el.classList.toggle('on', k === id); sheets[k].el.inert = k !== id; }
-    view.style.backgroundColor = TINT[id]; root.classList.toggle('at-home', id === 'home'); if (id === 'projects') setTimeout(unpack, 60);
+    view.style.backgroundColor = TINT[id]; root.classList.toggle('at-home', id === 'home'); setTimeout(unpack, id === 'home' ? 900 : 700);
     all('#nav nav a').forEach(a => a.hash === '#' + id ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
     if (change && !calm.matches) S.region.animate([{ opacity: 0, translate: '0 60px' }, { opacity: 1, translate: '0 0' }], { duration: 560, easing: 'cubic-bezier(.2,.8,.3,1)' });
     return change;
@@ -300,7 +310,8 @@
     }
     for (const p of L) {
       if (p.roll) continue;
-      if (p === held || Math.abs(p.vx) + Math.abs(p.vy) < .08) continue;
+      if (p === held || Math.abs(p.vx) + Math.abs(p.vy) < .08) { if (p.hot && p !== held) { p.hot = false; p.el.style.willChange = ''; } continue; }
+      if (!p.hot) { p.hot = true; p.el.style.willChange = 'transform'; } /* its own layer while it rolls, so the canvas is not painted again each frame */
       moving = true; p.x += p.vx; p.y += p.vy; if (!p.made) p.a += p.vx * .9; p.vx *= .94; p.vy *= .94;
       if (p.x < b.l + 40 || p.x > b.r - 40) { p.vx *= -.8; p.x = clamp(p.x, b.l + 40, b.r - 40); }
       if (p.y < b.t + 40 || p.y > b.b - 40) { p.vy *= -.8; p.y = clamp(p.y, b.t + 40, b.b - 40); }
@@ -510,7 +521,7 @@
     let busy = false;
     if (flight) {
       busy = true;
-      if (follow() === 1) { drop(); paint(); clearTimeout(crisp); world.style.willChange = ''; flat = 0; /* sharp the moment it arrives */ sharpen(); }
+      if (follow() === 1) { drop(); paint(); redraw(); /* sharp the moment it arrives */ }
     } else if (!pointers.size && (Math.abs(vel.x) + Math.abs(vel.y) > .15 || beyond())) {
       const [l, r, t, b] = edges(), ms = clamp(now - last, 0, 40), x = coast('x', l, r, ms), y = coast('y', t, b, ms);
       if (!x && !y) vel.x = vel.y = 0; paint(x || y); busy = true;
