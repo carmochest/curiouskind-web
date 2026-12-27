@@ -187,6 +187,9 @@
   }
   const follow = () => { const t = clamp((flight.anim.currentTime || 0) / flight.ms, 0, 1); Object.assign(cam, along(flight, t)); return t; };
   /* leave a flight where it is now */
+  /* one clock for the logos that move, so that they take turns. It stands still while the view zooms */
+  let lost = 0, stopped = 0; addEventListener('fly', () => stopped ||= performance.now()); addEventListener('land', () => { if (stopped) lost += performance.now() - stopped; stopped = 0; });
+  window.logoClock = () => (stopped || performance.now()) - lost;
   function drop() { if (!flight) return; follow(); flight.anim.cancel(); flight = null; root.classList.remove('flying'); dispatchEvent(new Event('land')); }
   function fly(to, ms = 900) {
     vel.x = vel.y = 0; to = { ...to }; drop();
@@ -459,6 +462,8 @@
         g.save(); if (spot.matches('.pic')) { g.beginPath(); g.roundRect ? g.roundRect(r.left, r.top, r.width, r.height, 4 * z) : g.rect(r.left, r.top, r.width, r.height); g.clip(); }
         g.drawImage(i, r.left, r.top, r.width, r.height); g.restore();
       }
+      for (const c of spot.querySelectorAll('.moving-mark')) { const q = c.getBoundingClientRect(); g.drawImage(c, q.left, q.top, q.width, q.height); }
+      const r = spot.querySelector('.raisin'); if (r?.draw) { const q = r.getBoundingClientRect(), u = q.width / 196; g.save(); g.translate(q.left, q.top); g.scale(u, u); g.translate(-284, -246); r.draw(g); g.restore(); }
       for (const i of spot.querySelectorAll('.when i')) {
         const r = i.getBoundingClientRect(), css = getComputedStyle(i), b = parseFloat(css.borderTopWidth) * z;
         g.beginPath(); g.ellipse(r.left + r.width / 2, r.top + r.height / 2, (r.width - b) / 2, (r.height - b) / 2, 0, 0, 7);
