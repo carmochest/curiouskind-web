@@ -477,7 +477,9 @@
         for (let i = 0; i < t.length; i++) {
           range.setStart(t, i); range.setEnd(t, i + 1); const r = range.getBoundingClientRect(); if (seen(r)) marks.push({ c: t.data[i], x: r.left, w: r.width, y: r.top + (r.height - up - down) / 2 + up });
         }
-        if (link) { /* the underline, with a gap wherever a letter hangs through it */
+        const line = link && getComputedStyle(link), thick = line && !line.textDecorationLine.includes('underline') ? parseFloat(line.borderBottomWidth) * z : 0;
+        if (thick) { const r = link.getBoundingClientRect(), high = thick * r.width / (link.offsetWidth * z); g.fillStyle = line.borderBottomColor; g.fillRect(r.left, r.bottom - high, r.width, high); } /* a clean line below the words */
+        else if (link) { /* the underline, with a gap wherever a letter hangs through it */
           for (const a of marks) { g.fillStyle = css.color; g.fillRect(a.x - .2, a.y + size * .2, a.w + .4, size * .08); }
           g.lineWidth = size * .16; g.lineJoin = 'round'; g.strokeStyle = TINT[S.id];
           for (const a of marks) if (/[gjpqy,;@()]/.test(a.c)) { g.save(); g.beginPath(); g.rect(a.x - size, a.y + size * .19, a.w + size * 2, size * .1); g.clip(); g.strokeText(a.c, a.x, a.y); g.restore(); }
